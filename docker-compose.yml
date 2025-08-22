@@ -1,0 +1,77 @@
+version: "3.9"
+services:
+  skywalking-demo:
+    build:
+      context: .
+      dockerfile: help/Dockerfile
+    hostname: skywalking-demo
+    container_name: skywalking-demo
+    image: skywalking-demo:1.0.0
+    ports:
+      - "48798:48798"
+    restart: no
+    extra_hosts:
+      - "cicd:192.168.0.1"
+    environment:
+      TZ: Asia/Shanghai
+      SPRING_PROFILES_ACTIVE: prod
+      JAVA_TOOL_OPTIONS: "-Dskywalking.trace.ignore_path=/ -javaagent:/skywalking/agent/skywalking-agent.jar"
+      SW_AGENT_NAME: skywalking-demo
+      SW_AGENT_INSTANCE_NAME: your-server-name
+      SW_AGENT_COLLECTOR_BACKEND_SERVICES: skywalking-oap:11800
+      SW_JDBC_TRACE_SQL_PARAMETERS: "true"
+      SW_PLUGIN_SPRINGMVC_COLLECT_HTTP_PARAMS: "true"
+      SW_PLUGIN_HTTPCLIENT_COLLECT_HTTP_PARAMS: "true"
+      SW_PLUGIN_LETTUCE_TRACE_REDIS_PARAMETERS: "true"
+      SW_LOGGING_LEVEL: DEBUG
+      SW_LOGGING_MAX_HISTORY_FILES: 7
+      SW_LOGGING_MAX_FILE_SIZE: 10485760
+      JAVA_OPTS: -Xmx1024M -Xms128M
+  skywalking-banyandb:
+    container_name: banyandb
+    hostname: banyandb
+    image: apache/skywalking-banyandb:0.8.0
+    ports:
+      - "17912:17912"
+      - "17913:17913"
+    command: >
+      standalone
+      --measure-root-path=/data/banyandb/measure
+      --metadata-root-path=/data/banyandb/metadata
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - .env/banyandb/measure:/data/banyandb/measure
+      - .env/banyandb/metadata:/data/banyandb/metadata
+  skywalking-oap:
+    hostname: skywalking-oap
+    container_name: skywalking-oap
+    image: apache/skywalking-oap-server:10.2.0
+    ports:
+      - "12800:12800"
+      - "11800:11800"
+    restart: no
+    env_file:
+      - .env/skywalking-storage.env
+    environment:
+      TZ: Asia/Shanghai
+      SW_STORAGE: banyandb
+      SW_STORAGE_BANYANDB_TARGETS: banyandb:17912
+      SW_CORE_RECORD_DATA_TTL: 30
+      SW_CORE_METRICS_DATA_TTL: 30
+      SW_NAMESPACE: sw_
+      SW_CORE_GRPC_THREAD_POOL_SIZE: 4
+      SW_CORE_GRPC_POOL_QUEUE_SIZE: 1048576
+      SW_STORAGE_ES_RESPONSE_TIMEOUT: 60000
+    volumes:
+      - .env/ext-config:/skywalking/ext-config
+  skywalking-ui:
+    hostname: skywalking-ui
+    container_name: skywalking-ui
+    image: apache/skywalking-ui:10.2.0
+    ports:
+      - "7000:8080"
+    restart: no
+    environment:
+      TZ: Asia/Shanghai
+      SW_OAP_ADDRESS: http://skywalking-oap:12800

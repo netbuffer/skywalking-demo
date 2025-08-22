@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: skywalking-demo
+  task:
+    execution:
+      thread-name-prefix: sky-
+      pool:
+        core-size: 2
+        max-size: 8
+        queue-capacity: 10
+
+server:
+  port: 48798
+
+logging:
+  web: info
+  level:
+    root: info
+    cn.netbuffer: debug
